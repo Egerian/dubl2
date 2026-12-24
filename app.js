@@ -7,6 +7,8 @@ const SITE = {
   pay: '',               // ссылка на страницу оплаты из платёжного сервиса
   legal: '',             // реквизиты: ИП или самозанятый, ИНН
   promo: 30,             // скидка на первый заказ в процентах, 0 выключает акцию
+  promoFrom: 3000,       // скидка действует на заказ от этой суммы (по цене без скидки)
+  setup: 15000,          // установка программы: разовая цена в рублях
   prices: {              // цены «от» в рублях: 15 секунд, 30 секунд, 1 минута
     face:  [4400, 8800, 17600],
     hero:  [4400, 8800, 17600],
@@ -24,6 +26,8 @@ const JOBS = [
   { id:'film',  name:'Ролик с нуля', give:'Идея в двух-трёх фразах', get:'Сценарий, сцены, голос, музыка и готовый смонтированный файл.', cost:'Число сцен и героев, нужна ли речь' },
   { id:'edit',  name:'Обработка видео', give:'Ваши файлы и пожелания', get:'Обрезанное и склеенное видео с музыкой и подписями, в вертикальном или обычном формате.', cost:'Сколько исходного видео и сколько правок' }
 ];
+const TOOL = { id:'setup', name:'Установка программы' };
+const ALL = [...JOBS, TOOL];
 const $ = id => document.getElementById(id);
 
 /* ---------- рисунок ---------- */
@@ -125,40 +129,55 @@ if (SITE.phone) link('tel:' + SITE.phone.replace(/[^+\d]/g, ''), SITE.phone);
 if (SITE.email) link('mailto:' + SITE.email, SITE.email);
 if (SITE.pay) { $('paylink').href = SITE.pay; $('paylink').hidden = false; }
 
+/* ---------- программа ---------- */
+const card = (x, nu, on) => `<g transform="translate(${x} 486)"><rect width="150" height="98" rx="8" fill="${on ? G : '#333B37'}"/><g transform="translate(34 6)"><svg width="82" height="88" viewBox="190 60 340 360">${skull(...(nu ? ['#AEB6B0','#929B95'] : ['#E3E7E4','#C6CCC8']))}${nu ? faceNew : faceOld}${hair}</svg></g></g>`;
+$('toolpic').innerHTML = `<svg viewBox="0 0 720 600" role="img" aria-label="Рисунок: в окне программы выбрано лицо человека, снизу фотографии для замены"><rect width="720" height="600" fill="#1D2420"/><svg y="0" width="720" height="462" viewBox="0 30 720 462" preserveAspectRatio="xMidYMid slice">${studio}${human(1)}<path d="M238 130V92H276M444 92H482V130M482 376V414H444M276 414H238V376" fill="none" stroke="#fff" stroke-width="8"/></svg>${card(24, 0, 0)}${card(190, 1, 1)}<g transform="translate(356 486)"><rect x="2" y="2" width="146" height="94" rx="8" fill="none" stroke="#6C766F" stroke-width="4"/><path d="M75 30V68M56 49H94" stroke="#fff" stroke-width="6"/></g><circle cx="640" cy="535" r="36" fill="none" stroke="#fff" stroke-width="6"/><circle cx="640" cy="535" r="22" fill="#fff"/></svg>`;
+$('toolprice').textContent = rub(SITE.setup);
+
 /* ---------- заявка ---------- */
-$('picks').innerHTML = JOBS.map(j=>`<label><input type="checkbox" id="p-${j.id}">${j.name}</label>`).join('');
-const chosen = () => JOBS.filter(j => $('p-'+j.id).checked);
-/* сумма по выбранным услугам и длине */
-const sum = () => { const c = chosen(), i = $('len').selectedIndex; return c.length && i < 4 ? c.reduce((a,j) => a + SITE.prices[j.id][Math.max(0, i-1)], 0) : 0; };
-const first = () => SITE.promo > 0 && $('first').checked;
+$('picks').innerHTML = ALL.map(j=>`<label><input type="checkbox" id="p-${j.id}">${j.name}</label>`).join('');
+const chosen = () => ALL.filter(j => $('p-'+j.id).checked);
+const videos = () => chosen().filter(j => j !== TOOL);
+const setup = () => $('p-setup').checked;
+/* сумма по выбранным услугам и длине; 0, если ролик длиннее минуты и считать надо отдельно */
+const sum = () => { const v = videos(), i = $('len').selectedIndex; return v.length && i === 4 ? 0 : v.reduce((a,j) => a + SITE.prices[j.id][Math.max(0, i-1)], setup() ? SITE.setup : 0); };
+const asked = () => SITE.promo > 0 && $('first').checked;
+const first = () => asked() && sum() >= SITE.promoFrom;
+const from = () => videos().length ? 'от\u00a0' : '';
 const text = () => {
-  const c = chosen(), L = ['Здравствуйте! Хочу заказать видео.'];
-  L.push('Что сделать: ' + (c.length ? c.map(j=>j.name.toLowerCase()).join(', ') : 'помогите выбрать') + '.');
+  const c = chosen(), only = setup() && !videos().length, L = [only ? 'Здравствуйте! Хочу установить программу для замены лиц.' : 'Здравствуйте! Хочу заказать видео.'];
+  if (!only) L.push('Что сделать: ' + (c.length ? c.map(j=>j.name.toLowerCase()).join(', ') : 'помогите выбрать') + '.');
   const idea = $('idea').value.trim(), due = $('due').value.trim();
-  if (idea) L.push('О ролике: ' + idea);
-  if ($('len').value) L.push('Длина: ' + $('len').value + '.');
-  if ($('len').value && sum()) L.push('Цена на сайте: от\u00a0' + rub(sum()) + (first() ? ', со скидкой от\u00a0' + rub(cut(sum())) : '') + '.');
-  if (first()) L.push('Это мой первый заказ, скидка ' + SITE.promo + '%.');
-  if (due) L.push('Когда нужен: ' + due);
-  if (c.some(j=>j.person) && $('ok').checked) L.push('Человек, чьё лицо или голос используем, согласен. Ему есть 18 лет.');
+  if (idea) L.push((only ? 'Компьютер: ' : 'О ролике: ') + idea);
+  if (!only && $('len').value) L.push('Длина: ' + $('len').value + '.');
+  if ((only || $('len').value) && sum()) L.push('Цена на сайте: ' + from() + rub(sum()) + (first() ? ', со скидкой ' + from() + rub(cut(sum())) : '') + '.');
+  if (asked()) L.push('Это мой первый заказ' + (first() ? ', скидка ' + SITE.promo + '%.' : sum() ? '.' : ', скидка ' + SITE.promo + '% при сумме от\u00a0' + rub(SITE.promoFrom) + '.'));
+  if (due) L.push('Когда нужно: ' + due);
+  if (c.some(j=>j.person) && $('ok').checked) L.push('Человек, чьё лицо или голос используем, согласен. Ему есть 18 лет.');
+  if (setup() && $('oktool').checked) L.push('Буду менять лица только взрослым и с их согласия, никого не обманывая. Ролики на продажу в программе делать не буду.');
   return L.join('\n');
 };
-const blocked = () => chosen().some(j=>j.person) && !$('ok').checked;
+const needOk = () => chosen().some(j=>j.person) && !$('ok').checked, needTool = () => setup() && !$('oktool').checked;
 const update = () => {
-  $('okbox').hidden = !chosen().some(j=>j.person);
+  const only = setup() && !videos().length;
+  $('okbox').hidden = !chosen().some(j=>j.person); $('oktoolbox').hidden = !setup(); $('lenbox').hidden = only;
+  $('idealab').textContent = only ? 'Какой у вас компьютер' : 'Расскажите о ролике';
+  $('idea').placeholder = only ? 'Например: ноутбук с Windows 11, видеокарта RTX 4060' : 'Например: видео с дня рождения, нужно поменять лицо ведущего на лицо именинника';
   $('msg').textContent = text(); $('say').textContent = '';
-  const c = chosen().length, i = $('len').selectedIndex, was = $('est').textContent;
-  $('est').textContent = !c ? '' : i === 4 ? 'Длиннее минуты посчитаем отдельно' : 'От\u00a0' + rub(first() ? cut(sum()) : sum()) + (i ? '' : ' за ролик до 15 секунд') + (first() ? '. Без скидки от\u00a0' + rub(sum()) : '');
+  const c = chosen().length, i = $('len').selectedIndex, was = $('est').textContent, up = t => t[0].toUpperCase() + t.slice(1);
+  $('est').textContent = !c ? '' : !sum() ? 'Ролик длиннее минуты посчитаем отдельно' + (setup() ? '. Установка программы ' + rub(SITE.setup) : '')
+    : up(from() + rub(first() ? cut(sum()) : sum())) + (i || only ? '' : ' за ролик до 15 секунд')
+      + (first() ? '. Без скидки ' + from() + rub(sum()) : asked() ? '. Скидка начинается с заказа на\u00a0' + rub(SITE.promoFrom) : '');
   if (was !== $('est').textContent && !calm.matches) $('est').animate([{ clipPath:'inset(0 100% 0 0)' }, { clipPath:'inset(0 0 0 0)' }], { duration:380, easing:'cubic-bezier(.6,0,.2,1)' });
-  $('barsum').textContent = !c ? 'Пробный кадр до оплаты' : 'Выбрано: ' + c + (sum() ? ', от\u00a0' + rub(first() ? cut(sum()) : sum()) : '');
-  if (SITE.email) $('mail').href = 'mailto:' + SITE.email + '?subject=' + encodeURIComponent('Заявка на видео') + '&body=' + encodeURIComponent(text().replace(/\n/g, '\r\n'));
+  $('barsum').textContent = !c ? 'Пробный кадр до оплаты' : 'Выбрано: ' + c + (sum() ? ', ' + from() + rub(first() ? cut(sum()) : sum()) : '');
+  if (SITE.email) $('mail').href = 'mailto:' + SITE.email + '?subject=' + encodeURIComponent(only ? 'Установка программы' : 'Заявка на видео') + '&body=' + encodeURIComponent(text().replace(/\n/g, '\r\n'));
   if (SITE.telegram) $('tg').href = 'https://t.me/' + SITE.telegram + '?text=' + encodeURIComponent(text());
-  for (const b of document.querySelectorAll('[data-add]')) { const on = $('p-'+b.dataset.add).checked; b.textContent = on ? 'В заявке' : 'Добавить'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', JOBS.find(j=>j.id===b.dataset.add).name + (on ? ': в заявке, убрать' : ': добавить в заявку')); }
+  for (const b of document.querySelectorAll('[data-add]')) { const on = $('p-'+b.dataset.add).checked; b.textContent = on ? 'В заявке' : b.dataset.t || 'Добавить'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', ALL.find(j=>j.id===b.dataset.add).name + (on ? ': в заявке, убрать' : ': добавить в заявку')); }
 };
-const stop = e => { if (!blocked()) return false; e.preventDefault(); $('say').textContent = 'Отметьте согласие человека, чьё лицо или голос используем.'; $('ok').focus(); return true; };
+const stop = e => { const a = needOk(); if (!a && !needTool()) return false; e.preventDefault(); $('say').textContent = a ? 'Отметьте согласие человека, чьё лицо или голос используем.' : 'Отметьте, что согласны с правилами программы.'; $(a ? 'ok' : 'oktool').focus(); return true; };
 $('form').addEventListener('input', update);
 $('form').addEventListener('submit', e => e.preventDefault());
-$('joblist').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const p = $('p-'+b.dataset.add); p.checked = !p.checked; update(); });
+document.querySelector('main').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const p = $('p-'+b.dataset.add); p.checked = !p.checked; update(); });
 $('tg').addEventListener('click', stop); $('mail').addEventListener('click', stop);
 $('copy').addEventListener('click', async e => {
   if (stop(e)) return;
@@ -174,8 +193,9 @@ if (SITE.promo > 0) {
   const box = $('promo'), n = SITE.prices.face[0], seen = () => { try { return sessionStorage.promo; } catch { return ''; } };
   $('p-was').innerHTML = rub(n).replace('₽', '<i>₽</i>'); $('p-now').innerHTML = rub(cut(n)).replace('₽', '<i>₽</i>');
   $('promo-t').textContent = 'Первый заказ дешевле на\u00a0' + SITE.promo + '%';
-  $('deal').textContent = 'На первый заказ скидка ' + SITE.promo + '%. В таблице цены без неё.'; $('deal').hidden = false;
-  $('firstbox').lastElementChild.textContent = 'Это мой первый заказ, нужна скидка ' + SITE.promo + '%.'; $('firstbox').hidden = false;
+  $('deal').textContent = 'На первый заказ скидка ' + SITE.promo + '%, если он от\u00a0' + rub(SITE.promoFrom) + '. В таблице цены без неё.'; $('deal').hidden = false;
+  $('firstbox').lastElementChild.textContent = 'Это мой первый заказ. Скидка ' + SITE.promo + '% действует от\u00a0' + rub(SITE.promoFrom) + '.'; $('firstbox').hidden = false;
+  $('promo-from').textContent = rub(SITE.promoFrom);
   $('p-later').addEventListener('click', () => box.close());
   box.addEventListener('click', e => { if (e.target === box) box.close(); });
   $('p-take').addEventListener('click', () => { box.close(); $('first').checked = true; update(); $('first').focus({ preventScroll:true }); $('ask').scrollIntoView(); });
