@@ -158,9 +158,26 @@ textarea.fld{min-height:120px;resize:vertical}
 #bar .btn{min-height:46px;padding:8px 18px;font-size:16px;background:#fff;color:var(--ink);border-color:#fff;white-space:nowrap}
 #bar :focus-visible{outline-color:var(--green)}
 
+#promo{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:8px;overflow:auto;background:#fff;color:var(--ink)}
+#promo::backdrop{background:rgba(14,19,17,.72)}
+.swap{position:relative;display:grid;grid-template-columns:1fr 1fr;line-height:1.2}
+.swap>div{padding:32px 28px 28px}
+.swap .was{background:var(--grey);color:var(--mute)}
+.swap .now{background:var(--green)}
+.swap b{display:block;margin-top:8px;font:800 clamp(2.6rem,11vw,3.7rem)/1 "Sofia Sans Extra Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+.swap i{font:600 .62em/1 "Golos Text",system-ui,sans-serif}
+.swap .was b{text-decoration:line-through;text-decoration-thickness:3px}
+.offer{padding:28px}
+.offer p{margin-top:12px}
+.offer .acts{margin-top:24px}
+.deal{margin-top:24px;font-weight:600;font-size:19px}
+
 /* движение: только если его не просили убрать */
 @property --p{syntax:"<percentage>";inherits:true;initial-value:100%}
 @media(prefers-reduced-motion:no-preference){
+ #promo[open]{animation:pop .35s cubic-bezier(.2,.7,.2,1)}
+ #promo[open]::backdrop{animation:dim .35s}
+ #promo[open] .now{animation:cutin .8s .25s cubic-bezier(.6,0,.2,1) backwards}
  .corn{stroke-dasharray:122;animation:draw .7s .1s cubic-bezier(.2,.7,.2,1) backwards}
  .btn,#modes button,.picks label,.scr .pl{transition:background-color .18s,color .18s,border-color .18s}
  details::details-content{block-size:0;overflow:clip;transition:block-size .32s cubic-bezier(.3,.7,.2,1),content-visibility .32s allow-discrete}
@@ -175,6 +192,9 @@ textarea.fld{min-height:120px;resize:vertical}
  .mo .scr::after{background-size:0 3px,3px 0,0 3px,3px 0,0 3px,3px 0,0 3px,3px 0;transition:background-size .6s .15s cubic-bezier(.2,.7,.2,1)}
  .mo .scr.on::after{background-size:var(--c) 3px,3px var(--c),var(--c) 3px,3px var(--c),var(--c) 3px,3px var(--c),var(--c) 3px,3px var(--c)}
 }
+@keyframes pop{from{opacity:0;transform:translateY(16px)}}
+@keyframes dim{from{opacity:0}}
+@keyframes cutin{from{clip-path:inset(0 0 0 100%)}}
 @keyframes draw{from{stroke-dashoffset:122}}
 
 footer{background:var(--ink);color:#fff;padding:40px max(5vw,20px);font-size:16px}
@@ -330,6 +350,7 @@ footer p{max-width:56ch;color:#C9D0CC}
   <h2>Сколько это стоит</h2>
   <p class="lead">Ниже цены, с которых начинаем. Точную сумму назовём вместе с пробным кадром.</p>
   <table class="price"><thead><tr><th scope="col">Услуга</th><th scope="col">15 секунд</th><th scope="col">30 секунд</th><th scope="col">1 минута</th></tr></thead><tbody id="prices"></tbody></table>
+  <p class="deal" id="deal" hidden></p>
   <div class="pay" id="pay">
    <h3>Как платить</h3>
    <div><p>Сначала вы смотрите пробный кадр. Если всё подошло, присылаем ссылку на оплату. Она открывается и на телефоне, приложение ставить не нужно.</p><a class="btn" id="paylink" target="_blank" rel="noopener" hidden>Оплатить готовый счёт</a></div>
@@ -363,6 +384,7 @@ footer p{max-width:56ch;color:#C9D0CC}
      <div><label class="lab" for="len">Длина</label><select class="fld" id="len"><option value="">Пока не знаю</option><option>до 15 секунд</option><option>до 30 секунд</option><option>до минуты</option><option>дольше минуты</option></select></div>
      <div><label class="lab" for="due">Когда нужен</label><input class="fld" id="due" autocomplete="off" placeholder="Например: к 15 января"></div>
     </div>
+    <label class="ok" id="firstbox" hidden><input type="checkbox" id="first"><span></span></label>
     <label class="ok" id="okbox"><input type="checkbox" id="ok"><span>Человек, чьё лицо или голос используем, согласен. Ему есть 18 лет.</span></label>
    </form>
    <div class="sheet">
@@ -387,6 +409,15 @@ footer p{max-width:56ch;color:#C9D0CC}
 </footer>
 
 <div id="bar"><span id="barsum"></span><a class="btn" href="#ask">Собрать заявку</a></div>
+
+<dialog id="promo" aria-labelledby="promo-t">
+ <div class="swap"><div class="was">Было<b id="p-was"></b></div><div class="now">Стало<b id="p-now"></b></div></div>
+ <div class="offer">
+  <h2 id="promo-t"></h2>
+  <p>Скидка действует на любую услугу. Выше пример: замена лица в ролике до 15 секунд, цены «от».</p>
+  <div class="acts"><button class="btn" type="button" id="p-take">Взять скидку</button><button class="btn alt" type="button" id="p-later">Закрыть</button></div>
+ </div>
+</dialog>
 
 <script src="app.js"></script>
 </body>

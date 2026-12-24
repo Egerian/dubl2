@@ -6,6 +6,7 @@ const SITE = {
   phone: '',             // телефон, например '+7 900 000-00-00'
   pay: '',               // ссылка на страницу оплаты из платёжного сервиса
   legal: '',             // реквизиты: ИП или самозанятый, ИНН
+  promo: 30,             // скидка на первый заказ в процентах, 0 выключает акцию
   prices: {              // цены «от» в рублях: 15 секунд, 30 секунд, 1 минута
     face:  [4400, 8800, 17600],
     hero:  [4400, 8800, 17600],
@@ -104,6 +105,8 @@ $('joblist').innerHTML = JOBS.map(j=>`<li><h3>${j.name}</h3><div><b>Вы пол
 const rub = n => n.toLocaleString('ru-RU') + '\u00a0₽';
 $('prices').innerHTML = JOBS.map(j=>`<tr><th scope="row">${j.name}<span>${j.cost}</span></th>${SITE.prices[j.id].map(n=>`<td><i>от</i> ${rub(n)}</td>`).join('')}</tr>`).join('');
 
+const cut = n => Math.round(n * (100 - SITE.promo) / 100);
+
 const paper = inner => `<svg viewBox="0 0 720 600" aria-hidden="true"><rect width="720" height="600" fill="#fff"/>${inner}</svg>`;
 const frame = inner => `<svg viewBox="0 0 720 600" aria-hidden="true">${inner}</svg>`;
 const STEPS = [
@@ -127,13 +130,15 @@ $('picks').innerHTML = JOBS.map(j=>`<label><input type="checkbox" id="p-${j.id}"
 const chosen = () => JOBS.filter(j => $('p-'+j.id).checked);
 /* сумма по выбранным услугам и длине */
 const sum = () => { const c = chosen(), i = $('len').selectedIndex; return c.length && i < 4 ? c.reduce((a,j) => a + SITE.prices[j.id][Math.max(0, i-1)], 0) : 0; };
+const first = () => SITE.promo > 0 && $('first').checked;
 const text = () => {
   const c = chosen(), L = ['Здравствуйте! Хочу заказать видео.'];
   L.push('Что сделать: ' + (c.length ? c.map(j=>j.name.toLowerCase()).join(', ') : 'помогите выбрать') + '.');
   const idea = $('idea').value.trim(), due = $('due').value.trim();
   if (idea) L.push('О ролике: ' + idea);
   if ($('len').value) L.push('Длина: ' + $('len').value + '.');
-  if ($('len').value && sum()) L.push('Цена на сайте: от\u00a0' + rub(sum()) + '.');
+  if ($('len').value && sum()) L.push('Цена на сайте: от\u00a0' + rub(sum()) + (first() ? ', со скидкой от\u00a0' + rub(cut(sum())) : '') + '.');
+  if (first()) L.push('Это мой первый заказ, скидка ' + SITE.promo + '%.');
   if (due) L.push('Когда нужен: ' + due);
   if (c.some(j=>j.person) && $('ok').checked) L.push('Человек, чьё лицо или голос используем, согласен. Ему есть 18 лет.');
   return L.join('\n');
@@ -143,9 +148,9 @@ const update = () => {
   $('okbox').hidden = !chosen().some(j=>j.person);
   $('msg').textContent = text(); $('say').textContent = '';
   const c = chosen().length, i = $('len').selectedIndex, was = $('est').textContent;
-  $('est').textContent = !c ? '' : i === 4 ? 'Длиннее минуты посчитаем отдельно' : 'От\u00a0' + rub(sum()) + (i ? '' : ' за ролик до 15 секунд');
+  $('est').textContent = !c ? '' : i === 4 ? 'Длиннее минуты посчитаем отдельно' : 'От\u00a0' + rub(first() ? cut(sum()) : sum()) + (i ? '' : ' за ролик до 15 секунд') + (first() ? '. Без скидки от\u00a0' + rub(sum()) : '');
   if (was !== $('est').textContent && !calm.matches) $('est').animate([{ clipPath:'inset(0 100% 0 0)' }, { clipPath:'inset(0 0 0 0)' }], { duration:380, easing:'cubic-bezier(.6,0,.2,1)' });
-  $('barsum').textContent = !c ? 'Пробный кадр до оплаты' : 'Выбрано: ' + c + (sum() ? ', от\u00a0' + rub(sum()) : '');
+  $('barsum').textContent = !c ? 'Пробный кадр до оплаты' : 'Выбрано: ' + c + (sum() ? ', от\u00a0' + rub(first() ? cut(sum()) : sum()) : '');
   if (SITE.email) $('mail').href = 'mailto:' + SITE.email + '?subject=' + encodeURIComponent('Заявка на видео') + '&body=' + encodeURIComponent(text().replace(/\n/g, '\r\n'));
   if (SITE.telegram) $('tg').href = 'https://t.me/' + SITE.telegram + '?text=' + encodeURIComponent(text());
   for (const b of document.querySelectorAll('[data-add]')) { const on = $('p-'+b.dataset.add).checked; b.textContent = on ? 'В заявке' : 'Добавить'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', JOBS.find(j=>j.id===b.dataset.add).name + (on ? ': в заявке, убрать' : ': добавить в заявку')); }
@@ -163,6 +168,20 @@ $('copy').addEventListener('click', async e => {
 if (SITE.email) { $('mail').hidden = false; $('copy').classList.add('alt'); }
 if (SITE.telegram) { $('tg').hidden = false; $('copy').classList.add('alt'); } else if (SITE.email) $('mail').classList.remove('alt');
 update();
+
+/* ---------- скидка на первый заказ ---------- */
+if (SITE.promo > 0) {
+  const box = $('promo'), n = SITE.prices.face[0], seen = () => { try { return sessionStorage.promo; } catch { return ''; } };
+  $('p-was').innerHTML = rub(n).replace('₽', '<i>₽</i>'); $('p-now').innerHTML = rub(cut(n)).replace('₽', '<i>₽</i>');
+  $('promo-t').textContent = 'Первый заказ дешевле на\u00a0' + SITE.promo + '%';
+  $('deal').textContent = 'На первый заказ скидка ' + SITE.promo + '%. В таблице цены без неё.'; $('deal').hidden = false;
+  $('firstbox').lastElementChild.textContent = 'Это мой первый заказ, нужна скидка ' + SITE.promo + '%.'; $('firstbox').hidden = false;
+  $('p-later').addEventListener('click', () => box.close());
+  box.addEventListener('click', e => { if (e.target === box) box.close(); });
+  $('p-take').addEventListener('click', () => { box.close(); $('first').checked = true; update(); $('first').focus({ preventScroll:true }); $('ask').scrollIntoView(); });
+  /* один раз за визит и не поверх начатой заявки */
+  if (!seen()) setTimeout(() => { if ($('form').contains(document.activeElement)) return; box.showModal(); try { sessionStorage.promo = 1; } catch {} }, 1800);
+}
 
 /* ---------- видео: играют, пока видны ---------- */
 for (const box of document.querySelectorAll('.scr')) {
