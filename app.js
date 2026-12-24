@@ -2,6 +2,7 @@
 /* ====== ЗДЕСЬ ВПИСЫВАЕТСЯ НЕДОСТАЮЩЕЕ ====== */
 const SITE = {
   telegram: '',          // имя в Telegram без @, например 'dubl_video'
+  bot: '',               // имя бота для бесплатной пробы без @, например 'dubl_proba_bot'. Пусто: кнопки нет
   email: '',             // почта, например 'zakaz@example.ru'
   phone: '',             // телефон, например '+7 900 000-00-00'
   pay: '',               // ссылка на страницу оплаты из платёжного сервиса
@@ -125,6 +126,7 @@ $('film').innerHTML = STEPS.map(([t,d,s])=>`<li>${s}<div><h3>${t}</h3><p>${d}</p
 $('legal').textContent = SITE.legal;
 const link = (href, t) => { const a = document.createElement('a'); a.href = href; a.textContent = t; a.style.display = 'block'; a.style.padding = '8px 0'; $('contacts').append(a); };
 if (SITE.telegram) link('https://t.me/' + SITE.telegram, 'Telegram');
+if (SITE.bot) { $('try').href = 'https://t.me/' + SITE.bot + '?start=site'; $('try').hidden = $('trynote').hidden = $('tryfaq').hidden = false; $('heroask').classList.add('alt'); }
 if (SITE.phone) link('tel:' + SITE.phone.replace(/[^+\d]/g, ''), SITE.phone);
 if (SITE.email) link('mailto:' + SITE.email, SITE.email);
 if (SITE.pay) { $('paylink').href = SITE.pay; $('paylink').hidden = false; }
