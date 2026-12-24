@@ -220,9 +220,54 @@ for (const box of document.querySelectorAll('.scr')) {
 }
 $('duo').addEventListener('input', e => e.target.parentElement.style.setProperty('--x', e.target.value + '%'));
 
+/* ---------- лента кадров дугой ----------
+   Приём из бесплатного шаблона Reelmark (motionsites.ai), кадры наши.
+   Восемь карточек лежат в одном видео сеткой 4 на 2. */
+{
+  const box = $('lenta'), cv = box.querySelector('canvas'), v = box.querySelector('video'), b = box.querySelector('button'), g = cv.getContext('2d');
+  const TW = 288, TH = 404, PITCH = 196, SPEED = -42, still = new Image();
+  let W = 0, H = 0, u = 1, pos = 0, vel = calm.matches ? 0 : -1500, want = !calm.matches, seen = false, drag = null, last = 0, raf = 0;
+  const icon = () => { b.innerHTML = `<svg viewBox="0 0 46 46" aria-hidden="true"><path d="${want ? 'M16 14h5v18h-5zM25 14h5v18h-5z' : 'M18 13v20l16-10z'}"/></svg>`; b.setAttribute('aria-label', want ? 'Остановить ленту' : 'Запустить ленту'); };
+  const draw = () => {
+    const src = v.readyState > 1 ? v : still.naturalWidth ? still : null, half = W/2, mid = H/2, p = PITCH*u;
+    g.clearRect(0, 0, W, H);
+    const n = Math.ceil(half/p) + 1, c = Math.round(-pos/PITCH);
+    for (let i = c-n; i <= c+n; i++) {
+      const t = (i*PITCH + pos)*u, x = half + t*(1 + .083*(t/half)**2), d = (x-half)/half, w = (170 + 48*Math.min(1.7, d*d))*u, l = x - w/2, r = x + w/2;
+      if (r < 0 || l > W) continue;
+      const tall = e => (280 + 92*Math.min(1.3, Math.abs(e-half)/half)**2.6)*u/2, a = tall(l), z = tall(r), big = Math.max(a, z)*2;
+      g.save(); g.beginPath(); g.moveTo(x, mid - (a+z)/2);
+      g.arcTo(r, mid-z, r, mid+z, 8); g.arcTo(r, mid+z, l, mid+a, 8); g.arcTo(l, mid+a, l, mid-a, 8); g.arcTo(l, mid-a, r, mid-z, 8);
+      g.closePath(); g.clip(); g.fillStyle = K; g.fillRect(l, mid-big/2, w, big);
+      if (src) { const j = ((i%8)+8)%8, s = Math.max(w/TW, big/TH), sw = w/s, sh = big/s; g.drawImage(src, (j%4)*TW + (TW-sw)/2, (j>>2)*TH + (TH-sh)/2, sw, sh, l, mid-big/2, w, big); }
+      g.restore();
+    }
+  };
+  const size = () => {
+    const k = Math.min(2, devicePixelRatio || 1);
+    W = box.clientWidth; u = Math.min(1.15, Math.max(.8, W/1440)); H = Math.round(400*u);
+    cv.style.height = H + 'px'; cv.width = Math.round(W*k); cv.height = Math.round(H*k); g.setTransform(k, 0, 0, k, 0, 0); draw();
+  };
+  const go = () => { if (!raf && seen && (want || drag || Math.abs(vel) > 2)) raf = requestAnimationFrame(step); };
+  const step = now => {
+    raf = 0; const dt = Math.min(.05, Math.max(0, now-last)/1000); last = now;
+    if (!drag) { const base = want ? SPEED : 0; vel = base + (vel-base)*Math.pow(.05, dt); pos += vel*dt; }
+    draw(); go();
+  };
+  const sync = () => { if (want && seen) v.play().catch(() => {}); else v.pause(); go(); };
+  b.addEventListener('click', () => { want = !want; if (!want) vel = 0; icon(); sync(); });
+  cv.addEventListener('pointerdown', e => { if (e.button) return; drag = { x:e.clientX, t:performance.now() }; vel = 0; cv.setPointerCapture(e.pointerId); go(); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const now = performance.now(), dx = (e.clientX-drag.x)/u; pos += dx; vel = .6*vel + .4*dx/Math.max(.008, (now-drag.t)/1000); drag = { x:e.clientX, t:now }; });
+  const drop = () => { if (!drag) return; vel = performance.now()-drag.t > 90 || calm.matches ? 0 : Math.max(-2500, Math.min(2500, vel)); drag = null; go(); };
+  cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
+  still.onload = draw; still.src = 'video/lenta.webp';
+  new IntersectionObserver(e => { seen = e[e.length-1].isIntersecting; sync(); }).observe(box);
+  addEventListener('resize', size); icon(); size();
+}
+
 /* ---------- появление заголовков и бегунок на плёнке ---------- */
-const rise = [...document.querySelectorAll('main h2, .wp, .scr')], strip = document.querySelector('.strip'), head = $('head');
-for (const x of document.querySelectorAll('main h2')) x.classList.add('rv');
+const rise = [...document.querySelectorAll('h1, main h2, .wp, .scr')], strip = document.querySelector('.strip'), head = $('head');
+for (const x of document.querySelectorAll('h1, main h2')) x.classList.add('rv');
 const look = () => {
   const H = innerHeight;
   for (const x of rise) if (!x.classList.contains('on') && x.getBoundingClientRect().top < H*.86) x.classList.add('on');

@@ -112,6 +112,14 @@ figcaption p{color:var(--mute)}
 .scr .pl svg{display:block;width:46px;height:46px;fill:currentColor}
 .scr .pl:hover{background:#2D3632}
 .scr .pl:focus-visible{outline-color:#fff}
+
+.lenta{position:relative;margin:0 calc(-1*max(5vw,20px));padding-bottom:32px;background:linear-gradient(var(--green) 45%,var(--paper) 45%)}
+.lenta canvas{display:block;width:100%;height:440px;cursor:grab;touch-action:pan-y}
+.lenta canvas:active{cursor:grabbing}
+.lenta video{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.lenta .pl{position:absolute;left:50%;bottom:0;width:46px;height:46px;margin-left:-23px;padding:0;border:0;border-radius:50%;background:var(--ink);color:#fff;cursor:pointer}
+.lenta .pl svg{display:block;width:46px;height:46px;fill:currentColor}
+.lenta .pl:hover{background:#2D3632}
 .scr .run{position:absolute;left:0;right:0;bottom:0;height:5px;z-index:2;background:var(--green);transform:scaleX(0);transform-origin:0 0}
 .duo video+video{clip-path:inset(0 0 0 var(--x,50%))}
 .duo .cutl{position:absolute;inset:0 auto 0 var(--x,50%);width:3px;margin-left:-1.5px;background:#fff;pointer-events:none}
@@ -191,7 +199,7 @@ textarea.fld{min-height:120px;resize:vertical}
  #promo[open]::backdrop{animation:dim .35s}
  #promo[open] .now{animation:cutin .8s .25s cubic-bezier(.6,0,.2,1) backwards}
  .corn{stroke-dasharray:122;animation:draw .7s .1s cubic-bezier(.2,.7,.2,1) backwards}
- .btn,#modes button,.picks label,.scr .pl{transition:background-color .18s,color .18s,border-color .18s}
+ .btn,#modes button,.picks label,.pl{transition:background-color .18s,color .18s,border-color .18s}
  details::details-content{block-size:0;overflow:clip;transition:block-size .32s cubic-bezier(.3,.7,.2,1),content-visibility .32s allow-discrete}
  details[open]::details-content{block-size:auto}
  #bar{transition:transform .28s cubic-bezier(.3,.7,.2,1),visibility .28s}
@@ -294,6 +302,7 @@ footer p{max-width:56ch;color:#C9D0CC}
    </div>
   </div>
  </div>
+ <div class="lenta" id="lenta"><canvas role="img" aria-label="Лента кадров из наших роликов: мультяшные парень и девушка, лиса в зелёном шарфе, море и остров"></canvas><video src="video/lenta.mp4" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><button class="pl" type="button"></button></div>
 </header>
 
 <main>
@@ -463,6 +472,6 @@ footer p{max-width:56ch;color:#C9D0CC}
  </div>
 </dialog>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
