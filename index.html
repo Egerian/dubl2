@@ -207,7 +207,7 @@ textarea.fld{min-height:120px;resize:vertical}
 #gwish{min-height:84px}
 .up{display:flex;flex-wrap:wrap;gap:8px}
 .up label{position:relative;overflow:hidden}.up input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
-.up label:has(:focus-visible),#gpicks label:has(:focus-visible){outline:3px solid var(--green-d);outline-offset:3px}
+.up label:has(:focus-visible),#gpicks label:has(:focus-visible),#gwhen label:has(:focus-visible){outline:3px solid var(--green-d);outline-offset:3px}
 .gr .cost{font-size:19px}.gr .cost b{font-size:2.2rem;line-height:1.15;white-space:nowrap}
 .gr form .btn[data-add]{margin-top:20px}
 .gr .btn[aria-pressed=true]{background:var(--green);border-color:var(--ink);color:var(--ink)}
@@ -354,7 +354,7 @@ footer p{max-width:56ch;color:#C9D0CC}
 <section class="band grey" id="greet">
  <div class="in">
   <h2>Поздравление, где назовут по имени</h2>
-  <p class="lead">Героя, сцену и слова мы уже придумали. Впишите имя, добавьте фото и посмотрите, как это будет.</p>
+  <p class="lead">25 поводов, от Нового года до новоселья. Героя, сцену и слова мы уже придумали. Впишите имя, добавьте фото и посмотрите, как это будет.</p>
   <div class="two gr">
    <div>
     <div class="stage" id="gpic"></div>
@@ -363,6 +363,7 @@ footer p{max-width:56ch;color:#C9D0CC}
     <video id="gvideo" controls playsinline preload="none" aria-label="Пример готового поздравления" hidden></video>
    </div>
    <form id="greetform">
+    <fieldset><legend>Какой праздник</legend><div class="picks" id="gwhen"></div></fieldset>
     <fieldset><legend>Повод и герой</legend><div class="picks" id="gpicks"></div></fieldset>
     <div><label class="lab" for="gname">Кого поздравляем</label><input class="fld" id="gname" maxlength="40" autocomplete="off" placeholder="Миша"></div>
     <div><span class="lab">Фото в рамку</span><div class="up"><label class="btn alt"><input type="file" id="gphoto" accept="image/*">Выбрать фото</label><button class="btn alt" type="button" id="gclear" hidden>Убрать</button></div><p class="hint" id="gerr" role="status">Фото останется на вашем устройстве, это только примерка.</p></div>
@@ -525,6 +526,6 @@ footer p{max-width:56ch;color:#C9D0CC}
  </div>
 </dialog>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
