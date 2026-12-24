@@ -78,7 +78,7 @@ const MODES = {
   face:{ t:'Лицо',  cap:'Новое лицо легло в то же видео. Причёска, одежда и движения остались прежними.', a:studio+human(0), b:studio+human(1) },
   hero:{ t:'Герой', cap:'Герой другой, а поза, движение и фон прежние.', a:studio+human(0), b:studio+cat },
   voice:{ t:'Голос', cap:'Картинка та же, говорит уже другой голос.', a:studio+human(0)+mic(0), b:studio+human(0)+mic(1) },
-  film:{ t:'Сцена', cap:'Такой съёмки не было: место, свет и кадр придуманы по вашей идее.', a:studio+human(0), b:hills+human(0) }
+  film:{ t:'Сцена', cap:'Место, свет и кадр придуманы по вашей идее.', a:studio+human(0), b:hills+human(0) }
 };
 let uid = 0;
 const picture = (m, at) => { const id='w'+(uid++); return `<svg viewBox="0 0 720 600" role="img" aria-label="Рисунок: слева исходный кадр, справа результат замены"><defs><clipPath id="${id}"><rect x="${at*7.2}" width="720" height="600"/></clipPath></defs>${MODES[m].a}<g clip-path="url(#${id})">${MODES[m].b}</g>${corners}<g class="cut" transform="translate(${at*7.2} 0)"><path d="M0 0V600" stroke="#fff" stroke-width="6"/><circle cy="300" r="34" fill="#fff"/><path d="M-8 288-20 300-8 312M8 288 20 300 8 312" fill="none" stroke="${K}" stroke-width="5"/></g></svg>`; };
