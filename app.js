@@ -10,6 +10,7 @@ const SITE = {
   promo: 30,             // скидка на первый заказ в процентах, 0 выключает акцию
   promoFrom: 3000,       // скидка действует на заказ от этой суммы (по цене без скидки)
   fullhd: 2,             // во сколько раз дороже ролик в Full HD, 0 убирает этот выбор
+  greet: 990,            // поздравление по шаблону, до 15 секунд: цена в рублях, 0 убирает раздел
   setup: 15000,          // установка программы: разовая цена в рублях
   prices: {              // цены «от» в рублях: 15 секунд, 30 секунд, 1 минута
     face:  [4400, 8800, 17600],
@@ -29,7 +30,8 @@ const JOBS = [
   { id:'edit',  name:'Обработка видео', give:'Ваши файлы и пожелания', get:'Обрезанное и склеенное видео с музыкой и подписями, в вертикальном или обычном формате.', cost:'Сколько исходного видео и сколько правок' }
 ];
 const TOOL = { id:'setup', name:'Установка программы' };
-const ALL = [...JOBS, TOOL];
+const GREET = { id:'greet', name:'Поздравление по шаблону' };
+const ALL = [...JOBS, ...(SITE.greet > 0 ? [GREET] : []), TOOL];
 const $ = id => document.getElementById(id);
 
 /* ---------- рисунок ---------- */
@@ -141,27 +143,105 @@ $('toolprice').textContent = rub(SITE.setup);
 /* ---------- заявка ---------- */
 $('picks').innerHTML = ALL.map(j=>`<label><input type="checkbox" id="p-${j.id}">${j.name}</label>`).join('');
 const chosen = () => ALL.filter(j => $('p-'+j.id).checked);
-const videos = () => chosen().filter(j => j !== TOOL);
+const videos = () => chosen().filter(j => j !== TOOL && j !== GREET);
 const setup = () => $('p-setup').checked;
+const party = () => chosen().includes(GREET);
+const flat = () => (setup() ? SITE.setup : 0) + (party() ? SITE.greet : 0);   // услуги с твёрдой ценой
 /* сумма по выбранным услугам и длине; 0, если ролик длиннее минуты и считать надо отдельно */
+/* ---------- поздравления: готовые сцены, куда встают имя и фото ----------
+   Новый шаблон: добавьте строку сюда и рисунок в SCENES.
+   video: файл с примером, например 'video/moroz.mp4'. Пусто: виден только рисунок. */
+const GREETS = [
+  { id:'moroz', day:'Новый год',     who:'Дед Мороз', video:'', hi:n=>['Здравствуй, ',n,'! Это Дедушка Мороз. Твоя фотография стоит у меня на самом видном месте.'], wish:'Пусть в новом году сбудется то, о чём ты мечтаешь!' },
+  { id:'santa', day:'Рождество',     who:'Санта',     video:'', hi:n=>['Хо-хо-хо, ',n,'! Я узнал тебя по фотографии. С Рождеством!'], wish:'Пусть дома будет тепло, а под ёлкой ждёт сюрприз!' },
+  { id:'sova',  day:'Ханука',        who:'Сова',      video:'', hi:n=>['Счастливой Хануки, ',n,'! Я зажгла свечи и поставила рядом твою фотографию.'], wish:'Пусть света в доме с каждым вечером становится больше!' },
+  { id:'ptica', day:'День рождения', who:'Птичка',    video:'', hi:n=>['С днём рождения, ',n,'! Я прилетела, чтобы поздравить тебя первой.'], wish:'Пусть этот год будет лёгким и весёлым!' }
+];
+const flakes = [[60,70],[150,190],[250,50],[420,90],[520,40],[610,150],[680,60],[40,300],[690,250],[330,130],[560,210],[110,400]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${4+i%3*2}"/>`).join('');
+const fir = (x,y,s,c) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-200 50-120H24L74-50H40L96 30H-96L-40-50H-74L-24-120H-50Z" fill="${c}"/>`;
+const beard = (a,b) => `<path d="M262 262C240 340 262 440 360 500 458 440 480 340 458 262 440 300 410 306 360 306S280 300 262 262Z" fill="${a}"/><path d="M458 262C480 340 458 440 360 500 400 430 430 350 430 296Z" fill="${b}"/><path d="M360 292C330 286 296 296 280 326 312 336 344 330 360 312 376 330 408 336 440 326 424 296 390 286 360 292Z" fill="#fff"/><path d="M336 338Q360 356 384 338" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/>`;
+const eyes = `<g fill="${K}"><circle cx="322" cy="238" r="9"/><circle cx="398" cy="238" r="9"/></g><path d="M298 210Q320 196 342 210M378 210Q400 196 422 210" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><path d="M344 270C344 254 352 246 360 246S378 254 378 270 370 286 360 286 344 282 344 270Z" fill="#A9B2AC"/>`;
+const flame = (x,y) => `<path d="M${x} ${y-30}C${x+14} ${y-12} ${x+10} ${y} ${x} ${y}S${x-14} ${y-12} ${x} ${y-30}Z" fill="#fff"/>`;
+const cups = [0,1,2,3,5,6,7,8].map(i => 26 + i*25);
+const menorah = `<g fill="none" stroke="#1D2420" stroke-width="9"><path d="M26 470A100 86 0 0 0 226 470M51 470A75 62 0 0 0 201 470M76 470A50 40 0 0 0 176 470M101 470A25 20 0 0 0 151 470M126 446V580M84 582H168" stroke-linecap="round"/></g><g stroke="#DDE2DE" stroke-width="9">${cups.map(x=>`<path d="M${x} 468V436"/>`).join('')}<path d="M126 448V414"/></g>${cups.map(x=>flame(x,432)).join('')}${flame(126,410)}`;
+/* рука по обе стороны рамки: [левая x,y, правая x,y] */
+const mitt = (x,y,c,f) => `<g transform="translate(${x} ${y})"><rect x="-34" y="-30" width="68" height="60" rx="28" fill="${c}"/><path d="M-20-6H20M-20 12H20" stroke="${f}" stroke-width="4" stroke-linecap="round"/></g>`;
+const SCENES = {
+  moroz:{ back:`<rect width="720" height="600" fill="#333B37"/><circle cx="600" cy="110" r="54" fill="#DDE2DE"/>${fir(80,400,1.25,'#1D2420')}${fir(640,410,1.4,'#1D2420')}${fir(190,390,.8,'#475049')}<path d="M0 430Q200 370 400 420T720 400V600H0Z" fill="#DDE2DE"/><g fill="#fff">${flakes}</g>
+    <g transform="translate(-130 20)"><path d="M110 600C116 480 190 430 290 410H430C540 430 612 490 620 600Z" fill="#79827C"/><path d="M430 410C540 430 612 490 620 600H480C486 520 470 460 430 410Z" fill="#6C766F"/><path d="M330 440H392V600H330Z" fill="#fff"/>
+    ${skull('#E3E7E4','#C6CCC8')}${eyes}${beard('#fff','#DDE2DE')}<path d="M256 170C262 60 316 30 360 30S458 60 464 170Z" fill="#79827C"/><path d="M400 38C440 56 460 100 464 170H420C424 120 418 70 400 38Z" fill="#6C766F"/><path d="M300 100 316 84 332 100 316 116ZM346 78 362 62 378 78 362 94ZM392 100 408 84 424 100 408 116Z" fill="#fff"/><rect x="236" y="146" width="248" height="52" rx="26" fill="#fff"/></g>`, hand:['#fff','#A9B2AC'] },
+  santa:{ back:`<rect width="720" height="600" fill="#A9B2AC"/><path d="M0 60H720M0 120H720M0 180H720M0 240H720M0 300H720M0 360H720M0 420H720M90 0V60M270 0V60M450 0V60M630 0V60M180 60V120M360 60V120M540 60V120M90 120V180M270 120V180M450 120V180M630 120V180M180 180V240M540 180V240M90 240V300M630 240V300M180 300V360M540 300V360" stroke="#929B95" stroke-width="5"/><rect x="430" y="96" width="290" height="26" fill="#475049"/><g fill="#fff"><path d="M480 122H530V190Q556 196 556 214 552 230 524 228 480 226 480 196Z"/><path d="M620 122H670V190Q696 196 696 214 692 230 664 228 620 226 620 196Z"/></g><g fill="#6C766F"><rect x="474" y="118" width="62" height="24" rx="6"/><rect x="614" y="118" width="62" height="24" rx="6"/></g><rect y="480" width="720" height="120" fill="#6C766F"/>
+    <g transform="translate(-130 20)"><path d="M100 600C104 480 180 430 290 410H430C545 430 620 490 626 600Z" fill="#333B37"/><path d="M430 410C545 430 620 490 626 600H480C486 520 470 460 430 410Z" fill="#1D2420"/><rect x="100" y="548" width="526" height="34" fill="${K}"/><rect x="326" y="540" width="70" height="50" rx="8" fill="none" stroke="#fff" stroke-width="9"/>
+    ${skull('#E3E7E4','#C6CCC8')}${eyes}<g fill="none" stroke="${K}" stroke-width="6"><circle cx="322" cy="242" r="25"/><circle cx="398" cy="242" r="25"/><path d="M347 240Q360 234 373 240"/></g>${beard('#F4F6F4','#DDE2DE')}<path d="M258 170C262 70 320 36 380 44 460 54 520 110 536 206 500 160 470 150 462 170Z" fill="#333B37"/><circle cx="534" cy="216" r="26" fill="#fff"/><rect x="236" y="146" width="248" height="50" rx="25" fill="#fff"/></g>`, hand:['#1D2420','#6C766F'] },
+  sova:{ back:`<rect width="720" height="600" fill="#6C766F"/><rect x="400" y="30" width="290" height="330" fill="#1D2420"/><g fill="#fff"><circle cx="450" cy="80" r="4"/><circle cx="520" cy="60" r="5"/><circle cx="640" cy="90" r="5"/><circle cx="600" cy="140" r="3"/></g><path d="M545 30V360M400 195H690" stroke="#DDE2DE" stroke-width="12"/><rect x="394" y="24" width="302" height="342" fill="none" stroke="#DDE2DE" stroke-width="14"/><rect y="490" width="720" height="110" fill="#333B37"/>
+    <path d="M150 540C70 430 80 170 130 110L180 150Q230 132 280 150L330 110C380 170 390 430 310 540Z" fill="#A9B2AC"/><path d="M280 150 330 110C380 170 390 430 310 540H230C320 460 330 260 280 150Z" fill="#929B95"/><ellipse cx="230" cy="420" rx="84" ry="112" fill="#E3E7E4"/><path d="M178 380 196 398 214 380M212 380 230 398 248 380M246 380 264 398 282 380M194 424 212 442 230 424M228 424 246 442 264 424M212 468 230 486 248 468" fill="none" stroke="#79827C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="182" cy="226" r="54" fill="#fff"/><circle cx="278" cy="226" r="54" fill="#fff"/><circle cx="188" cy="228" r="25" fill="${K}"/><circle cx="272" cy="228" r="25" fill="${K}"/><circle cx="180" cy="218" r="8" fill="#fff"/><circle cx="264" cy="218" r="8" fill="#fff"/><path d="M214 262H246L230 296Z" fill="#333B37"/>
+    ${menorah}`, hand:['#929B95','#6C766F'] },
+  ptica:{ back:`<rect width="720" height="600" fill="#DDE2DE"/><path d="M0 40Q180 130 360 60T720 50" fill="none" stroke="${K}" stroke-width="5"/><g fill="#6C766F"><path d="M50 60 104 78 66 122ZM240 90 294 78 276 130ZM430 44 484 40 462 92ZM620 48 674 48 648 98Z"/></g><g fill="#fff"><path d="M145 90 199 92 172 140ZM335 68 389 54 372 108ZM525 40 579 42 552 92Z"/></g><rect y="500" width="720" height="100" fill="#A9B2AC"/>
+    <path d="M60 420 6 380 20 440 0 470 74 474Z" fill="#333B37"/><path d="M50 370C50 240 130 180 220 180S390 250 390 370 320 540 220 540 50 490 50 370Z" fill="#475049"/><path d="M130 420C130 330 190 290 250 290S360 340 360 410 310 530 240 530 130 500 130 420Z" fill="#F4F6F4"/><path d="M180 540V580M260 540V580M164 582H200M244 582H280" stroke="${K}" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="186" cy="268" r="28" fill="#fff"/><circle cx="286" cy="268" r="28" fill="#fff"/><circle cx="192" cy="270" r="14" fill="${K}"/><circle cx="280" cy="270" r="14" fill="${K}"/><path d="M210 296H264L237 336Z" fill="#79827C"/><path d="M210 296H264L237 310Z" fill="#A9B2AC"/><path d="M160 192 216 50 276 186Q216 210 160 192Z" fill="#fff"/><path d="M179 145 247 120M168 176 262 154" stroke="#6C766F" stroke-width="12"/><circle cx="216" cy="50" r="16" fill="#6C766F"/>`, hand:['#333B37','#6C766F'] }
+};
+let greet = GREETS[0], shot = '', scene = '';
+const drawGreet = () => {
+  const s = SCENES[greet.id], hole = shot ? `<image href="${shot}" x="432" y="236" width="216" height="270" preserveAspectRatio="xMidYMid slice"/>`
+    : `<rect x="432" y="236" width="216" height="270" fill="${G}"/><g stroke="${GD}" stroke-width="5"><path d="M455 266h18M464 257v18M607 266h18M616 257v18M455 476h18M464 467v18M607 476h18M616 467v18"/></g><g fill="${GD}"><circle cx="540" cy="346" r="42"/><path d="M466 470C468 416 500 400 540 400S612 416 614 470Z"/></g>`;
+  $('gpic').innerHTML = `<svg viewBox="0 0 720 600" role="img" aria-label="Рисунок: ${greet.who} держит рамку${shot ? ' с вашим фото' : ', зелёным отмечено место для фото'}">${s.back}<rect x="410" y="214" width="260" height="314" rx="8" fill="#fff" stroke="${K}" stroke-width="7"/>${hole}<rect x="432" y="236" width="216" height="270" fill="none" stroke="${K}" stroke-width="4"/>${mitt(412,440,...s.hand)}${mitt(668,440,...s.hand)}</svg>`;
+  if (scene && scene !== greet.id && !calm.matches) $('gpic').firstElementChild.animate([{ clipPath:'inset(0 100% 0 0)' }, { clipPath:'inset(0 0 0 0)' }], { duration:520, easing:'cubic-bezier(.6,0,.2,1)' });
+  scene = greet.id;
+};
+const showGreet = () => {
+  const name = $('gname').value.trim(), m = document.createElement('mark'), [a,,b] = greet.hi('');
+  m.textContent = name || 'Миша';
+  $('gsay').replaceChildren(a, m, b + ' ' + ($('gwish').value.trim() || greet.wish));
+  $('gvideo').hidden = !greet.video; $('gsoon').hidden = !!greet.video;
+  if (greet.video) { if ($('gvideo').getAttribute('src') !== greet.video) $('gvideo').src = greet.video; } else if ($('gvideo').hasAttribute('src')) { $('gvideo').pause(); $('gvideo').removeAttribute('src'); $('gvideo').load(); }
+};
+if (SITE.greet > 0) {
+  $('gpicks').innerHTML = GREETS.map((g,i)=>`<label><input type="radio" name="greet" value="${g.id}"${i ? '' : ' checked'}><span>${g.day}<small>${g.who}</small></span></label>`).join('');
+  $('gprice').textContent = rub(SITE.greet);
+  $('gnote').textContent = 'Поздравление по готовому шаблону, до 15 секунд: ' + rub(SITE.greet) + '.'; $('gnote').hidden = false;
+  $('gteaser').lastElementChild.textContent = 'Поздравления с именем и фото за ' + rub(SITE.greet);
+  $('greetform').addEventListener('submit', e => e.preventDefault());
+  $('gpicks').addEventListener('change', e => { greet = GREETS.find(g => g.id === e.target.value); drawGreet(); showGreet(); update(); });
+  for (const id of ['gname','gwish']) $(id).addEventListener('input', () => { showGreet(); update(); });
+  /* фото уменьшается и показывается прямо в браузере, никуда не отправляется */
+  $('gphoto').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const im = await createImageBitmap(f), c = document.createElement('canvas'), k = Math.max(432/im.width, 540/im.height); c.width = 432; c.height = 540;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 432, 540); x.drawImage(im, (432 - im.width*k)/2, (540 - im.height*k)*.3, im.width*k, im.height*k); im.close();
+      shot = c.toDataURL('image/jpeg', .88); $('gerr').textContent = 'Фото в рамке. Оно осталось на вашем устройстве.'; $('gclear').hidden = false;
+    } catch { $('gerr').textContent = 'Этот файл не открылся. Подойдёт фото в JPG или PNG.'; }
+    drawGreet(); update();
+  });
+  $('gclear').addEventListener('click', () => { shot = ''; $('gclear').hidden = true; $('gerr').textContent = 'Фото убрано.'; drawGreet(); update(); $('gphoto').focus(); });
+  drawGreet(); showGreet();
+} else for (const x of document.querySelectorAll('#greet, #gteaser, nav a[href="#greet"]')) x.remove();
+
 let full = false;   // выбран Full HD, один выбор на таблицу и заявку
 const canHd = () => SITE.fullhd > 0 && videos().some(j => HD.includes(j.id));
 const fhd = () => canHd() && full;
-const sum = () => { const v = videos(), i = $('len').selectedIndex; return v.length && i === 4 ? 0 : v.reduce((a,j) => a + SITE.prices[j.id][Math.max(0, i-1)] * (fhd() && HD.includes(j.id) ? SITE.fullhd : 1), setup() ? SITE.setup : 0); };
+const sum = () => { const v = videos(), i = $('len').selectedIndex; return v.length && i === 4 ? 0 : v.reduce((a,j) => a + SITE.prices[j.id][Math.max(0, i-1)] * (fhd() && HD.includes(j.id) ? SITE.fullhd : 1), flat()); };
 const asked = () => SITE.promo > 0 && $('first').checked;
 const first = () => asked() && sum() >= SITE.promoFrom;
 const from = () => videos().length ? 'от\u00a0' : '';
 const text = () => {
-  const c = chosen(), only = setup() && !videos().length, L = [only ? 'Здравствуйте! Хочу установить программу для замены лиц.' : 'Здравствуйте! Хочу заказать видео.'];
+  const c = chosen(), only = setup() && c.length === 1, L = [only ? 'Здравствуйте! Хочу установить программу для замены лиц.' : 'Здравствуйте! Хочу заказать видео.'];
   if (!only) L.push('Что сделать: ' + (c.length ? c.map(j=>j.name.toLowerCase()).join(', ') : 'помогите выбрать') + '.');
+  if (party()) {
+    const name = $('gname').value.trim(), wish = $('gwish').value.trim();
+    L.push('Поздравление: ' + greet.day + ', ' + greet.who + (name ? '. Имя: ' + name : '') + '. Фото приложу к сообщению.');
+    if (wish) L.push('Пожелание: ' + wish);
+  }
   const idea = $('idea').value.trim(), due = $('due').value.trim();
   if (idea) L.push((only ? 'Компьютер: ' : 'О ролике: ') + idea);
-  if (!only && $('len').value) L.push('Длина: ' + $('len').value + '.');
+  if (videos().length && $('len').value) L.push('Длина: ' + $('len').value + '.');
   if (canHd()) L.push('Качество: ' + (fhd() ? 'Full HD' : 'HD') + '.');
-  if ((only || $('len').value) && sum()) L.push('Цена на сайте: ' + from() + rub(sum()) + (first() ? ', со скидкой ' + from() + rub(cut(sum())) : '') + '.');
+  if ((!videos().length || $('len').value) && sum()) L.push('Цена на сайте: ' + from() + rub(sum()) + (first() ? ', со скидкой ' + from() + rub(cut(sum())) : '') + '.');
   if (asked()) L.push('Это мой первый заказ' + (first() ? ', скидка ' + SITE.promo + '%.' : sum() ? '.' : ', скидка ' + SITE.promo + '% при сумме от\u00a0' + rub(SITE.promoFrom) + '.'));
   if (due) L.push('Когда нужно: ' + due);
   if (c.some(j=>j.person) && $('ok').checked) L.push('Человек, чьё лицо или голос используем, согласен. Ему есть 18 лет.');
+  if (party() && $('okgreet').checked) L.push('Фото для поздравления можно использовать: на нём я, человек согласен или это мой ребёнок.');
   if (setup() && $('oktool').checked) L.push('Буду менять лица только взрослым и с их согласия, никого не обманывая. Ролики на продажу в программе делать не буду.');
   return L.join('\n');
 };
@@ -179,16 +259,17 @@ const roll = (el, to) => {
   el.raf = requestAnimationFrame(step);
 };
 let estWas = '';
-const needOk = () => chosen().some(j=>j.person) && !$('ok').checked, needTool = () => setup() && !$('oktool').checked;
+const needOk = () => chosen().some(j=>j.person) && !$('ok').checked, needTool = () => setup() && !$('oktool').checked, needPhoto = () => party() && !$('okgreet').checked;
 const update = soft => {
-  const only = setup() && !videos().length;
-  $('okbox').hidden = !chosen().some(j=>j.person); $('oktoolbox').hidden = !setup(); $('lenbox').hidden = only; $('fhdbox').hidden = !canHd();
+  const only = setup() && chosen().length === 1;
+  $('okgreetbox').hidden = !party();
+  $('okbox').hidden = !chosen().some(j=>j.person); $('oktoolbox').hidden = !setup(); $('lenbox').hidden = flat() > 0 && !videos().length; $('fhdbox').hidden = !canHd();
   $('idealab').textContent = only ? 'Какой у вас компьютер' : 'Расскажите о ролике';
   $('idea').placeholder = only ? 'Например: ноутбук с Windows 11, видеокарта RTX 4060' : 'Например: видео с дня рождения, нужно поменять лицо ведущего на лицо именинника';
   $('msg').textContent = text(); $('say').textContent = '';
   const c = chosen().length, i = $('len').selectedIndex, up = t => t[0].toUpperCase() + t.slice(1);
-  const est = !c ? '' : !sum() ? 'Ролик длиннее минуты посчитаем отдельно' + (setup() ? '. Установка программы ' + rub(SITE.setup) : '')
-    : up(from() + rub(first() ? cut(sum()) : sum())) + (fhd() ? ' в Full\u00a0HD' : '') + (i || only ? '' : ' за ролик до 15 секунд')
+  const est = !c ? '' : !sum() ? 'Ролик длиннее минуты посчитаем отдельно' + (setup() ? '. Установка программы ' + rub(SITE.setup) : '') + (party() ? '. Поздравление ' + rub(SITE.greet) : '')
+    : up(from() + rub(first() ? cut(sum()) : sum())) + (fhd() ? ' в Full\u00a0HD' : '') + (i || !videos().length ? '' : ' за ролик до 15 секунд')
       + (first() ? '. Без скидки ' + from() + rub(sum()) : asked() ? '. Скидка начинается с заказа на\u00a0' + rub(SITE.promoFrom) : '');
   if (soft === true) roll($('est'), est); else if (est !== estWas) { cancelAnimationFrame($('est').raf); $('est').textContent = est; }
   if (soft !== true && est !== estWas && !calm.matches) $('est').animate([{ clipPath:'inset(0 100% 0 0)' }, { clipPath:'inset(0 0 0 0)' }], { duration:380, easing:'cubic-bezier(.6,0,.2,1)' });
@@ -198,7 +279,7 @@ const update = soft => {
   if (SITE.telegram) $('tg').href = 'https://t.me/' + SITE.telegram + '?text=' + encodeURIComponent(text());
   for (const b of document.querySelectorAll('[data-add]')) { const on = $('p-'+b.dataset.add).checked; b.textContent = on ? 'В заявке' : b.dataset.t || 'Добавить'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', ALL.find(j=>j.id===b.dataset.add).name + (on ? ': в заявке, убрать' : ': добавить в заявку')); }
 };
-const stop = e => { const a = needOk(); if (!a && !needTool()) return false; e.preventDefault(); $('say').textContent = a ? 'Отметьте согласие человека, чьё лицо или голос используем.' : 'Отметьте, что согласны с правилами программы.'; $(a ? 'ok' : 'oktool').focus(); return true; };
+const stop = e => { const a = needOk(), p = needPhoto(); if (!a && !p && !needTool()) return false; e.preventDefault(); $('say').textContent = a ? 'Отметьте согласие человека, чьё лицо или голос используем.' : p ? 'Отметьте, что фото для поздравления можно использовать.' : 'Отметьте, что согласны с правилами программы.'; $(a ? 'ok' : p ? 'okgreet' : 'oktool').focus(); return true; };
 $('form').addEventListener('input', e => { if (!e.target.closest('[data-q]')) update(); });
 $('form').addEventListener('submit', e => e.preventDefault());
 document.querySelector('main').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const p = $('p-'+b.dataset.add); p.checked = !p.checked; update(); });
