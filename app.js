@@ -9,6 +9,7 @@ const SITE = {
   legal: '',             // реквизиты: ИП или самозанятый, ИНН
   promo: 30,             // скидка на первый заказ в процентах, 0 выключает акцию
   promoFrom: 3000,       // скидка действует на заказ от этой суммы (по цене без скидки)
+  fullhd: 2,             // во сколько раз дороже ролик в Full HD, 0 убирает этот выбор
   setup: 15000,          // установка программы: разовая цена в рублях
   prices: {              // цены «от» в рублях: 15 секунд, 30 секунд, 1 минута
     face:  [4400, 8800, 17600],
@@ -108,7 +109,8 @@ show('face');
 /* ---------- услуги, шаги, цены ---------- */
 $('joblist').innerHTML = JOBS.map(j=>`<li><h3>${j.name}</h3><div><b>Вы получите</b>${j.get}</div><div><b>От вас нужно</b>${j.give}</div><button class="btn alt" type="button" data-add="${j.id}" aria-pressed="false">Добавить</button></li>`).join('');
 const rub = n => n.toLocaleString('ru-RU') + '\u00a0₽';
-$('prices').innerHTML = JOBS.map(j=>`<tr><th scope="row">${j.name}<span>${j.cost}</span></th>${SITE.prices[j.id].map(n=>`<td><i>от</i> ${rub(n)}</td>`).join('')}</tr>`).join('');
+const HD = ['face', 'hero', 'film'];   // услуги, где Full HD стоит дороже
+$('prices').innerHTML = JOBS.map(j=>`<tr><th scope="row">${j.name}${HD.includes(j.id) ? '<b class="x2" hidden></b>' : ''}<span>${j.cost}</span></th>${SITE.prices[j.id].map(n=>`<td><i>от</i> <b data-n="${HD.includes(j.id) ? n : ''}">${rub(n)}</b></td>`).join('')}</tr>`).join('');
 
 const cut = n => Math.round(n * (100 - SITE.promo) / 100);
 
@@ -142,7 +144,10 @@ const chosen = () => ALL.filter(j => $('p-'+j.id).checked);
 const videos = () => chosen().filter(j => j !== TOOL);
 const setup = () => $('p-setup').checked;
 /* сумма по выбранным услугам и длине; 0, если ролик длиннее минуты и считать надо отдельно */
-const sum = () => { const v = videos(), i = $('len').selectedIndex; return v.length && i === 4 ? 0 : v.reduce((a,j) => a + SITE.prices[j.id][Math.max(0, i-1)], setup() ? SITE.setup : 0); };
+let full = false;   // выбран Full HD, один выбор на таблицу и заявку
+const canHd = () => SITE.fullhd > 0 && videos().some(j => HD.includes(j.id));
+const fhd = () => canHd() && full;
+const sum = () => { const v = videos(), i = $('len').selectedIndex; return v.length && i === 4 ? 0 : v.reduce((a,j) => a + SITE.prices[j.id][Math.max(0, i-1)] * (fhd() && HD.includes(j.id) ? SITE.fullhd : 1), setup() ? SITE.setup : 0); };
 const asked = () => SITE.promo > 0 && $('first').checked;
 const first = () => asked() && sum() >= SITE.promoFrom;
 const from = () => videos().length ? 'от\u00a0' : '';
@@ -152,6 +157,7 @@ const text = () => {
   const idea = $('idea').value.trim(), due = $('due').value.trim();
   if (idea) L.push((only ? 'Компьютер: ' : 'О ролике: ') + idea);
   if (!only && $('len').value) L.push('Длина: ' + $('len').value + '.');
+  if (canHd()) L.push('Качество: ' + (fhd() ? 'Full HD' : 'HD') + '.');
   if ((only || $('len').value) && sum()) L.push('Цена на сайте: ' + from() + rub(sum()) + (first() ? ', со скидкой ' + from() + rub(cut(sum())) : '') + '.');
   if (asked()) L.push('Это мой первый заказ' + (first() ? ', скидка ' + SITE.promo + '%.' : sum() ? '.' : ', скидка ' + SITE.promo + '% при сумме от\u00a0' + rub(SITE.promoFrom) + '.'));
   if (due) L.push('Когда нужно: ' + due);
@@ -159,25 +165,41 @@ const text = () => {
   if (setup() && $('oktool').checked) L.push('Буду менять лица только взрослым и с их согласия, никого не обманывая. Ролики на продажу в программе делать не буду.');
   return L.join('\n');
 };
+/* числа в строке плавно пересчитываются от старых к новым */
+const roll = (el, to) => {
+  cancelAnimationFrame(el.raf);
+  const re = /\d[\d\u00a0\u202f]*(?=\u00a0₽)/g, num = s => (s.match(re) || []).map(x => +x.replace(/\D/g, '')), a = num(el.textContent), b = num(to);
+  if (calm.matches || a.length !== b.length || !b.length) { el.textContent = to; return; }
+  let t0;
+  const step = t => {
+    t0 ??= t; const k = Math.min(1, (t - t0) / 520), e = 1 - (1 - k) ** 3; let i = 0;
+    el.textContent = k === 1 ? to : to.replace(re, () => { const n = i++; return (Math.round((a[n] + (b[n] - a[n]) * e) / 10) * 10).toLocaleString('ru-RU'); });
+    if (k < 1) el.raf = requestAnimationFrame(step);
+  };
+  el.raf = requestAnimationFrame(step);
+};
+let estWas = '';
 const needOk = () => chosen().some(j=>j.person) && !$('ok').checked, needTool = () => setup() && !$('oktool').checked;
-const update = () => {
+const update = soft => {
   const only = setup() && !videos().length;
-  $('okbox').hidden = !chosen().some(j=>j.person); $('oktoolbox').hidden = !setup(); $('lenbox').hidden = only;
+  $('okbox').hidden = !chosen().some(j=>j.person); $('oktoolbox').hidden = !setup(); $('lenbox').hidden = only; $('fhdbox').hidden = !canHd();
   $('idealab').textContent = only ? 'Какой у вас компьютер' : 'Расскажите о ролике';
   $('idea').placeholder = only ? 'Например: ноутбук с Windows 11, видеокарта RTX 4060' : 'Например: видео с дня рождения, нужно поменять лицо ведущего на лицо именинника';
   $('msg').textContent = text(); $('say').textContent = '';
-  const c = chosen().length, i = $('len').selectedIndex, was = $('est').textContent, up = t => t[0].toUpperCase() + t.slice(1);
-  $('est').textContent = !c ? '' : !sum() ? 'Ролик длиннее минуты посчитаем отдельно' + (setup() ? '. Установка программы ' + rub(SITE.setup) : '')
-    : up(from() + rub(first() ? cut(sum()) : sum())) + (i || only ? '' : ' за ролик до 15 секунд')
+  const c = chosen().length, i = $('len').selectedIndex, up = t => t[0].toUpperCase() + t.slice(1);
+  const est = !c ? '' : !sum() ? 'Ролик длиннее минуты посчитаем отдельно' + (setup() ? '. Установка программы ' + rub(SITE.setup) : '')
+    : up(from() + rub(first() ? cut(sum()) : sum())) + (fhd() ? ' в Full\u00a0HD' : '') + (i || only ? '' : ' за ролик до 15 секунд')
       + (first() ? '. Без скидки ' + from() + rub(sum()) : asked() ? '. Скидка начинается с заказа на\u00a0' + rub(SITE.promoFrom) : '');
-  if (was !== $('est').textContent && !calm.matches) $('est').animate([{ clipPath:'inset(0 100% 0 0)' }, { clipPath:'inset(0 0 0 0)' }], { duration:380, easing:'cubic-bezier(.6,0,.2,1)' });
+  if (soft === true) roll($('est'), est); else if (est !== estWas) { cancelAnimationFrame($('est').raf); $('est').textContent = est; }
+  if (soft !== true && est !== estWas && !calm.matches) $('est').animate([{ clipPath:'inset(0 100% 0 0)' }, { clipPath:'inset(0 0 0 0)' }], { duration:380, easing:'cubic-bezier(.6,0,.2,1)' });
+  estWas = est;
   $('barsum').textContent = !c ? 'Пробный кадр до оплаты' : 'Выбрано: ' + c + (sum() ? ', ' + from() + rub(first() ? cut(sum()) : sum()) : '');
   if (SITE.email) $('mail').href = 'mailto:' + SITE.email + '?subject=' + encodeURIComponent(only ? 'Установка программы' : 'Заявка на видео') + '&body=' + encodeURIComponent(text().replace(/\n/g, '\r\n'));
   if (SITE.telegram) $('tg').href = 'https://t.me/' + SITE.telegram + '?text=' + encodeURIComponent(text());
   for (const b of document.querySelectorAll('[data-add]')) { const on = $('p-'+b.dataset.add).checked; b.textContent = on ? 'В заявке' : b.dataset.t || 'Добавить'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', ALL.find(j=>j.id===b.dataset.add).name + (on ? ': в заявке, убрать' : ': добавить в заявку')); }
 };
 const stop = e => { const a = needOk(); if (!a && !needTool()) return false; e.preventDefault(); $('say').textContent = a ? 'Отметьте согласие человека, чьё лицо или голос используем.' : 'Отметьте, что согласны с правилами программы.'; $(a ? 'ok' : 'oktool').focus(); return true; };
-$('form').addEventListener('input', update);
+$('form').addEventListener('input', e => { if (!e.target.closest('[data-q]')) update(); });
 $('form').addEventListener('submit', e => e.preventDefault());
 document.querySelector('main').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const p = $('p-'+b.dataset.add); p.checked = !p.checked; update(); });
 $('tg').addEventListener('click', stop); $('mail').addEventListener('click', stop);
@@ -188,6 +210,21 @@ $('copy').addEventListener('click', async e => {
 });
 if (SITE.email) { $('mail').hidden = false; $('copy').classList.add('alt'); }
 if (SITE.telegram) { $('tg').hidden = false; $('copy').classList.add('alt'); } else if (SITE.email) $('mail').classList.remove('alt');
+if (SITE.fullhd > 0) {
+  const x = '×' + String(SITE.fullhd).replace('.', ','), say = SITE.fullhd === 2 ? 'вдвое больше' : 'больше в ' + String(SITE.fullhd).replace('.', ',') + ' раза';
+  for (const m of document.querySelectorAll('[data-q] small')) { m.textContent = x; m.setAttribute('aria-label', 'цена ' + say); }
+  for (const m of document.querySelectorAll('.x2')) m.textContent = x;
+  $('fhdnote').textContent = 'HD хватает для телефона и соцсетей. Full HD чётче на большом экране, с ним цена ' + say + '.';
+  $('fhdnote').hidden = $('fhdtable').hidden = false;
+  document.addEventListener('change', e => {
+    if (!e.target.closest('[data-q]')) return;
+    full = !!e.target.value;
+    for (const r of document.querySelectorAll('[data-q] input')) r.checked = !!r.value === full;
+    for (const m of document.querySelectorAll('.x2')) { m.hidden = !full; if (full && !calm.matches) m.animate([{ opacity:0, transform:'scale(.7)' }, { opacity:1, transform:'none' }], { duration:260, easing:'ease-out' }); }
+    for (const n of document.querySelectorAll('#prices [data-n]')) if (n.dataset.n) roll(n, rub(n.dataset.n * (full ? SITE.fullhd : 1)));
+    update(true);
+  });
+}
 update();
 
 /* ---------- скидка на первый заказ ---------- */
